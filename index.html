@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pocket Notes">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Pocket Notes</title>
+<style>
+:root{
+  --bg:#f5f4f0; --card:#ffffff; --ink:#1b1b1b; --muted:#6b6a66; --line:#e3e1db; --chip:#ebe9e3;
+  --accent:#2f5d50; --accent-ink:#ffffff; --accent-soft:#dfeae5;
+  --danger:#b3261e; --danger-soft:#f7e1df; --warn:#8a4b00; --warn-soft:#fbead3;
+  --c-address:#2f6db3; --c-document:#7a4fb0; --c-flight:#c2571a; --c-note:#2f7d4f;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121212; --card:#1d1d1d; --ink:#ececec; --muted:#a3a3a0; --line:#2d2d2d; --chip:#272727;
+    --accent:#86c9b2; --accent-ink:#0d1f19; --accent-soft:#1f3530;
+    --danger:#ff8a80; --danger-soft:#3a1f1d; --warn:#ffb866; --warn-soft:#3a2a15;
+    --c-address:#7fb0ec; --c-document:#bf9bec; --c-flight:#f2995f; --c-note:#7fd1a0;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","Noto Sans Thai",Roboto,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  min-height:100vh;-webkit-text-size-adjust:100%}
+body.privacy main, body.privacy .view{filter:blur(18px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+.view{max-width:680px;margin:0 auto;padding:0 16px 120px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:8px;padding:14px 0 10px;position:sticky;top:0;background:var(--bg);z-index:5}
+.bar h1{font-size:26px;margin:0;flex:1;letter-spacing:-.01em}
+.bar h2{font-size:17px;margin:0;flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--ink)}
+.icon-btn:active{background:var(--chip)}
+.text-btn{color:var(--accent);font-weight:600;padding:8px 6px;min-width:56px}
+.text-btn.left{text-align:left;display:flex;align-items:center;gap:2px}
+
+/* search + chips */
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:2px 0 10px}
+.search input{border:0;background:none;outline:none;padding:11px 0;flex:1;min-width:0;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 13px;border-radius:999px;background:var(--chip);font-size:14px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chip .n{opacity:.6;margin-left:4px}
+
+/* cards */
+.list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.card{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;box-shadow:var(--shadow)}
+.card:active{transform:scale(.99)}
+.card.past{opacity:.55}
+.cat-ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;color:#fff}
+.cat-ico.address{background:var(--c-address)} .cat-ico.document{background:var(--c-document)}
+.cat-ico.flight{background:var(--c-flight)} .cat-ico.note{background:var(--c-note)}
+@media (prefers-color-scheme: dark){ .cat-ico{color:#141414} }
+.card .body{flex:1;min-width:0;display:block}
+.card .s{display:block}
+.card .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.card .s{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.star{color:#d39b00;width:15px!important;height:15px!important;fill:currentColor!important}
+.badge{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap;flex:none;background:var(--chip);color:var(--muted)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.danger{background:var(--danger-soft);color:var(--danger)}
+.badge.accent{background:var(--accent-soft);color:var(--accent)}
+.thumbs-mini{display:flex;gap:4px;flex:none}
+.thumbs-mini img{width:34px;height:34px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+
+.banner{background:var(--accent);color:var(--accent-ink);border-radius:18px;padding:14px 16px;margin:6px 0 6px;display:flex;gap:12px;align-items:center;width:100%;text-align:left}
+.banner .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.8;font-weight:600}
+.banner .v{font-size:18px;font-weight:700}
+.banner .w{font-size:14px;opacity:.9}
+
+.empty{text-align:center;padding:56px 20px;color:var(--muted)}
+.empty svg.i{width:40px;height:40px;margin-bottom:8px}
+
+/* FAB + menu */
+.fab{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:10}
+.fab svg.i{width:26px;height:26px;stroke-width:2.3}
+.menu{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;z-index:11;min-width:200px}
+.menu button{display:flex;gap:12px;align-items:center;width:100%;padding:10px;border-radius:10px;font-weight:500}
+.menu button:active{background:var(--chip)}
+.menu .cat-ico{width:32px;height:32px;border-radius:9px}
+.scrim{position:fixed;inset:0;z-index:9}
+
+/* detail */
+.hero{display:flex;gap:14px;align-items:center;margin:6px 0 16px}
+.hero .cat-ico{width:48px;height:48px;border-radius:14px}
+.hero h3{margin:0;font-size:22px;line-height:1.2;word-break:break-word}
+.group{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row:active{background:var(--chip)}
+.row .lbl{font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.row .val{white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.row .val.mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.row > div{flex:1;min-width:0}
+.row svg.i{color:var(--muted);width:18px;height:18px}
+.notes{padding:14px;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:12px;font-weight:600;background:var(--chip);text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--danger-soft);color:var(--danger)}
+.btn.ghost{background:transparent}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+.status{padding:12px 14px;border-radius:14px;margin-bottom:14px;font-weight:600}
+.status.warn{background:var(--warn-soft);color:var(--warn)}
+.status.danger{background:var(--danger-soft);color:var(--danger)}
+.status.accent{background:var(--accent-soft);color:var(--accent)}
+.status.muted{background:var(--chip);color:var(--muted)}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.gallery button{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1.4;background:var(--chip)}
+.gallery img{width:100%;height:100%;object-fit:cover;display:block}
+.meta-line{font-size:13px;color:var(--muted);text-align:center;margin:18px 0}
+.section-t{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 4px 8px}
+
+/* form */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fld{display:flex;flex-direction:column;gap:5px;grid-column:span 2;min-width:0}
+.fld.half{grid-column:span 1}
+.fld > span{font-size:13px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;font-size:16px;outline:none;min-width:0;-webkit-appearance:none;appearance:none}
+.fld input[type=date],.fld input[type=time]{min-height:46px}
+.fld textarea{min-height:96px;resize:vertical}
+.fld textarea.big{min-height:180px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent)}
+.check{display:flex;align-items:center;gap:10px;grid-column:span 2;padding:6px 2px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.imgs{grid-column:span 2;display:flex;gap:10px;flex-wrap:wrap}
+.imgs .im{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.imgs .im img{width:100%;height:100%;object-fit:cover}
+.imgs .im button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center}
+.imgs .im button svg.i{width:14px;height:14px;stroke-width:2.6}
+.imgs .add{width:96px;height:96px;border-radius:12px;border:1.5px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:13px}
+
+/* lock */
+.lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.lock form{width:100%;max-width:360px;text-align:center}
+.lock .logo{width:76px;height:76px;border-radius:22px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin:0 auto 16px}
+.lock .logo svg.i{width:36px;height:36px}
+.lock h1{margin:0 0 6px;font-size:26px}
+.lock p{margin:0 0 20px}
+.lock input{width:100%;text-align:center;font-size:22px;letter-spacing:.3em;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--card);margin-bottom:10px;outline:none}
+.lock input:focus{border-color:var(--accent)}
+.lock .err{color:var(--danger);min-height:22px;font-size:14px;margin-bottom:8px}
+.lock .fine{font-size:13px;color:var(--muted);margin-top:18px;line-height:1.5}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+
+/* viewer */
+.viewer{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
+.viewer .vbar{display:flex;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff}
+.viewer .vbar .icon-btn{color:#fff}
+.viewer .vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer img.zoom{max-width:none;max-height:none;width:220%}
+
+/* dialog + toast */
+dialog{border:0;border-radius:18px;padding:20px;width:min(92vw,380px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 6px;font-size:19px}
+dialog p{margin:0 0 14px;font-size:15px}
+dialog .fld{margin-bottom:10px}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:35;display:grid;place-items:center;color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- Lock screen -->
+<section id="lock" class="lock" hidden>
+  <form id="lockForm" autocomplete="off">
+    <div class="logo" id="lockLogo"></div>
+    <h1 id="lockTitle">Pocket Notes</h1>
+    <p class="muted" id="lockSub">Enter your passcode</p>
+    <input id="pass1" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode">
+    <input id="pass2" type="password" autocomplete="new-password" placeholder="Repeat passcode" aria-label="Repeat passcode" hidden>
+    <div class="err" id="lockErr"></div>
+    <button class="btn primary block" id="lockBtn" type="submit">Unlock</button>
+    <div class="fine" id="lockFine" hidden>
+      Everything you save is encrypted with this passcode and stays only on this phone.
+      Nothing is uploaded anywhere.<br><b>If you forget the passcode, the data cannot be recovered</b>, so make a backup from Settings now and then.
+    </div>
+  </form>
+</section>
+
+<!-- Home -->
+<section id="home" class="view" hidden>
+  <div class="bar">
+    <h1>Pocket Notes</h1>
+    <button class="icon-btn" data-act="lock" aria-label="Lock"></button>
+    <button class="icon-btn" data-act="settings" aria-label="Settings"></button>
+  </div>
+  <label class="search"><span id="searchIco"></span><input id="q" type="search" placeholder="Search" autocomplete="off"></label>
+  <div class="chips" id="chips"></div>
+  <div id="homeBody"></div>
+</section>
+
+<!-- Detail -->
+<section id="detail" class="view" hidden></section>
+
+<!-- Edit -->
+<section id="edit" class="view" hidden></section>
+
+<!-- Settings -->
+<section id="settings" class="view" hidden></section>
+
+<button class="fab" id="fab" data-act="newmenu" aria-label="Add" hidden></button>
+<div id="menuWrap" hidden><div class="scrim" data-act="closemenu"></div><div class="menu" id="menu"></div></div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="vbar">
+    <button class="icon-btn" data-act="vclose" aria-label="Close"></button>
+    <button class="icon-btn" data-act="vshare" aria-label="Share or save"></button>
+  </div>
+  <div class="vimg"><img id="vimg" alt=""></div>
+</div>
+
+<input type="file" id="imgFile" accept="image/*" multiple hidden>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy" hidden>Working…</div>
+
+<script>
+'use strict';
+/* ---------- tiny helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const te = new TextEncoder(), td = new TextDecoder();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const firstLine = s => String(s || '').split('\n').map(x => x.trim()).find(Boolean) || '';
+function toB64(buf){ const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function fromB64(s){ const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+const ICONS = {
+  back:'<path d="M15 18l-6-6 6-6"/>', plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6L6 18M6 6l12 12"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  share:'<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  document:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h6M13 14h4"/>',
+  flight:'<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  note:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+  map:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  download:'<path d="M12 3v13M7 11l5 5 5-5"/><path d="M5 21h14"/>', upload:'<path d="M12 16V3M7 8l5-5 5 5"/><path d="M5 21h14"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M15 8l2 2"/>'
+};
+ICONS.address = ICONS.home;
+const ico = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+/* ---------- categories ---------- */
+const DOC_TYPES = ['ID card','Passport','Driving licence','Visa','Work permit','House registration','Other'];
+const CATS = {
+  address: { label:'Address', plural:'Addresses', titlePh:'e.g. New home', fields:[
+    {k:'address', l:'Address (Thai)', t:'textarea', ph:'House no., soi, road, sub-district, district, province'},
+    {k:'address_en', l:'Address (English)', t:'textarea', ph:'Same address in English'},
+    {k:'postcode', l:'Postal code', t:'text', im:'numeric', w:'half'},
+    {k:'phone', l:'Phone', t:'tel', w:'half'},
+  ]},
+  document: { label:'Document', plural:'Documents', titlePh:'e.g. Passport', fields:[
+    {k:'doctype', l:'Type', t:'select', opts:DOC_TYPES, w:'half'},
+    {k:'number', l:'Number', t:'text', w:'half', mono:true},
+    {k:'name', l:'Name on document', t:'text'},
+    {k:'issued', l:'Issue date', t:'date', w:'half'},
+    {k:'expiry', l:'Expiry date', t:'date', w:'half'},
+    {k:'issuer', l:'Issued by / country', t:'text'},
+  ]},
+  flight: { label:'Flight', plural:'Flights', titlePh:'e.g. Trip to Tokyo', fields:[
+    {k:'airline', l:'Airline', t:'text', w:'half'},
+    {k:'flightno', l:'Flight no.', t:'text', w:'half', mono:true, cap:true},
+    {k:'from', l:'From', t:'text', w:'half', ph:'BKK', cap:true},
+    {k:'to', l:'To', t:'text', w:'half', ph:'NRT', cap:true},
+    {k:'date', l:'Date', t:'date', w:'half'},
+    {k:'dep', l:'Departs', t:'time', w:'half'},
+    {k:'arrdate', l:'Arrival date', t:'date', w:'half'},
+    {k:'arr', l:'Arrives', t:'time', w:'half'},
+    {k:'pnr', l:'Booking ref (PNR)', t:'text', w:'half', mono:true, cap:true},
+    {k:'seat', l:'Seat', t:'text', w:'half', cap:true},
+    {k:'terminal', l:'Terminal / Gate', t:'text', w:'half'},
+    {k:'baggage', l:'Baggage', t:'text', w:'half'},
+    {k:'ticket', l:'E-ticket no.', t:'text', mono:true},
+  ]},
+  note: { label:'Note', plural:'Notes', titlePh:'Title', fields:[] },
+};
+const CAT_KEYS = Object.keys(CATS);
+
+/* ---------- dates ---------- */
+function parseDay(s){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]) : null; }
+function daysUntil(s){ const d = parseDay(s); if (!d) return null; const t = new Date(); t.setHours(0,0,0,0); return Math.round((d - t) / 864e5); }
+function fmtDate(s, short){ const d = parseDay(s); if (!d) return s || '';
+  return d.toLocaleDateString('en-GB', short ? {day:'numeric', month:'short', year:'numeric'} : {weekday:'short', day:'numeric', month:'short', year:'numeric'}); }
+const flightKey = it => (it.fields?.date || '9999-99-99') + ' ' + (it.fields?.dep || '99:99');
+const isPastFlight = it => { const d = daysUntil(it.fields?.date); return d !== null && d < 0; };
+
+/* ---------- storage (IndexedDB) ---------- */
+let dbp;
+function db(){ return dbp ||= new Promise((res, rej) => {
+  const r = indexedDB.open('pocket-notes', 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('meta'); d.createObjectStore('items', {keyPath:'id'}); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}); }
+async function tx(stores, mode, fn){ const d = await db(); return new Promise((res, rej) => {
+  const t = d.transaction(stores, mode); let out; const r = fn(t);
+  if (r) r.onsuccess = () => { out = r.result; };
+  t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Aborted'));
+}); }
+const getMeta = () => tx('meta', 'readonly', t => t.objectStore('meta').get('meta'));
+const allRecs = () => tx('items', 'readonly', t => t.objectStore('items').getAll());
+const putRec = r => tx('items', 'readwrite', t => t.objectStore('items').put(r));
+const delRec = id => tx('items', 'readwrite', t => t.objectStore('items').delete(id));
+function writeAll(meta, recs, clear){ return tx(['meta','items'], 'readwrite', t => {
+  if (meta) t.objectStore('meta').put(meta, 'meta');
+  const s = t.objectStore('items'); if (clear) s.clear(); recs.forEach(r => s.put(r));
+}); }
+
+/* ---------- crypto (PBKDF2 + AES-GCM) ---------- */
+const ITER = 310000, CHECK = 'pocket-notes-ok';
+async function deriveKey(pass, salt, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function seal(key, obj){ const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj))); return {iv, ct}; }
+async function unseal(key, {iv, ct}){ return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct))); }
+async function checkKey(key, meta){ try { return (await unseal(key, meta.check)) === CHECK; } catch { return false; } }
+async function newMeta(pass){ const salt = crypto.getRandomValues(new Uint8Array(16)); const key = await deriveKey(pass, salt, ITER);
+  return {key, meta:{v:1, salt, iter:ITER, check: await seal(key, CHECK)}}; }
+
+/* ---------- state ---------- */
+const S = { key:null, items:[], cat:'all', q:'', view:'lock', current:null, draft:null, homeScroll:0, viewerIdx:0, failed:0 };
+const byId = id => S.items.find(x => x.id === id);
+
+/* ---------- UI basics ---------- */
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
+const busy = on => { $('#busy').hidden = !on; };
+function show(view){
+  if (S.view === 'home') S.homeScroll = window.scrollY;
+  ['lock','home','detail','edit','settings'].forEach(v => { $('#' + v).hidden = v !== view; });
+  $('#fab').hidden = view !== 'home'; $('#menuWrap').hidden = true;
+  S.view = view;
+  window.scrollTo(0, view === 'home' ? S.homeScroll : 0);
+}
+function ask(o){ return new Promise(res => {
+  const d = $('#dlg');
+  d.innerHTML = `<form method="dialog"><h3>${esc(o.title)}</h3>${o.msg ? `<p class="muted">${esc(o.msg)}</p>` : ''}
+    ${(o.fields || []).map(f => `<label class="fld"><span>${esc(f.label)}</span><input name="${f.name}" type="password" autocomplete="off" required></label>`).join('')}
+    <div class="dlg-actions"><button value="cancel" formnovalidate class="btn ghost">Cancel</button>
+    <button value="ok" class="btn ${o.danger ? 'danger' : 'primary'}">${esc(o.ok || 'OK')}</button></div></form>`;
+  const f = d.querySelector('form'); d.returnValue = '';
+  d.onclose = () => { if (d.returnValue === 'ok') { const out = {}; (o.fields || []).forEach(x => out[x.name] = f.elements[x.name].value); res(out); } else res(null); };
+  d.showModal(); const first = f.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
+}); }
+async function copy(text, what){
+  try { await navigator.clipboard.writeText(text); toast(`${what || 'Text'} copied`); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(`${what || 'Text'} copied`); } catch { toast('Copy failed'); } ta.remove(); }
+}
+
+/* ---------- lock / unlock ---------- */
+let META = null;
+async function renderLock(){
+  META = await getMeta();
+  const first = !META;
+  $('#lockLogo').innerHTML = ico('lock');
+  $('#lockSub').textContent = first ? 'Create a passcode to protect your notes' : 'Enter your passcode';
+  $('#pass1').placeholder = first ? 'New passcode (min 6)' : 'Passcode';
+  $('#pass1').autocomplete = first ? 'new-password' : 'current-password';
+  $('#pass2').hidden = !first; $('#lockFine').hidden = !first;
+  $('#lockBtn').textContent = first ? 'Create & open' : 'Unlock';
+  $('#pass1').value = ''; $('#pass2').value = ''; $('#lockErr').textContent = '';
+  show('lock');
+  setTimeout(() => $('#pass1').focus(), 100);
+}
+function lockError(msg){ $('#lockErr').textContent = msg; const f = $('#lockForm'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const p1 = $('#pass1').value, p2 = $('#pass2').value, btn = $('#lockBtn');
+  if (!META) {
+    if (p1.length < 6) return lockError('Use at least 6 characters');
+    if (p1 !== p2) return lockError('The two passcodes do not match');
+  } else if (!p1) return lockError('Enter your passcode');
+  btn.disabled = true; const label = btn.textContent; btn.textContent = META ? 'Unlocking…' : 'Setting up…';
+  try {
+    if (!META) { const {key, meta} = await newMeta(p1); await writeAll(meta, [], false); META = meta; S.key = key; }
+    else {
+      const key = await deriveKey(p1, META.salt, META.iter);
+      if (!(await checkKey(key, META))) {
+        S.failed++; const wait = S.failed >= 5 ? Math.min(30, 2 ** (S.failed - 4)) : 0;
+        lockError(wait ? `Wrong passcode. Wait ${wait}s` : 'Wrong passcode');
+        if (wait) await new Promise(r => setTimeout(r, wait * 1000));
+        return;
+      }
+      S.key = key; S.failed = 0;
+    }
+    await loadItems();
+    $('#pass1').value = ''; $('#pass2').value = '';
+    S.cat = 'all'; S.q = ''; $('#q').value = '';
+    renderHome(); show('home'); bumpIdle();
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  } catch (err) { console.error(err); lockError('Something went wrong: ' + err.message); }
+  finally { btn.disabled = false; btn.textContent = label; }
+});
+async function loadItems(){
+  const recs = await allRecs(); const out = [];
+  for (const r of recs) { try { out.push(await unseal(S.key, r)); } catch { console.warn('Could not decrypt', r.id); } }
+  S.items = out;
+}
+function lock(){
+  S.key = null; S.items = []; S.current = null; S.draft = null;
+  ['homeBody','detail','edit','settings'].forEach(id => { $('#' + id).innerHTML = ''; });
+  $('#viewer').hidden = true; $('#vimg').src = '';
+  if ($('#dlg').open) $('#dlg').close();
+  renderLock();
+}
+/* auto-lock: after 1 min in background, or 5 min without touching */
+const BG_LOCK_MS = 60e3, IDLE_MS = 5 * 60e3; let hiddenAt = 0, idleT;
+function bumpIdle(){ clearTimeout(idleT); if (S.key) idleT = setTimeout(lock, IDLE_MS); }
+['pointerdown','keydown','scroll'].forEach(ev => addEventListener(ev, bumpIdle, {passive:true}));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add('privacy'); }
+  else { document.body.classList.remove('privacy'); if (S.key && Date.now() - hiddenAt > BG_LOCK_MS) lock(); }
+});
+
+/* ---------- home ---------- */
+function summary(it){ const f = it.fields || {};
+  switch (it.cat) {
+    case 'address': return firstLine(f.address) || firstLine(f.address_en);
+    case 'document': return [f.doctype, f.number ? '•••• ' + String(f.number).slice(-4) : '', f.expiry ? 'exp ' + fmtDate(f.expiry, true) : ''].filter(Boolean).join(' · ');
+    case 'flight': return [(f.from || f.to) ? `${f.from || '?'} → ${f.to || '?'}` : '', f.date ? fmtDate(f.date, true) : '', f.dep || ''].filter(Boolean).join(' · ');
+    default: { const lines = String(it.notes || '').split('\n').map(x => x.trim()).filter(Boolean);
+      return (lines[0] && it.title.startsWith(lines[0].slice(0, 50)) ? lines[1] : lines[0]) || ''; }
+  }
+}
+function badge(it){ const f = it.fields || {};
+  if (it.cat === 'document' && f.expiry) { const d = daysUntil(f.expiry);
+    if (d < 0) return ['Expired', 'danger']; if (d <= 180) return [d === 0 ? 'Expires today' : `Expires in ${d} day${d === 1 ? '' : 's'}`, 'warn']; }
+  if (it.cat === 'flight' && f.date) { const d = daysUntil(f.date);
+    if (d < 0) return ['Past', 'muted']; if (d === 0) return ['Today', 'accent']; if (d === 1) return ['Tomorrow', 'accent'];
+    return [`In ${d} days`, d <= 7 ? 'accent' : 'muted']; }
+  return null;
+}
+function searchText(it){ return [it.title, it.notes, CATS[it.cat].label, ...Object.values(it.fields || {})].join(' ').toLowerCase(); }
+function sortItems(list){
+  return list.sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    if (a.cat === 'flight' && b.cat === 'flight' && S.cat === 'flight') {
+      const pa = isPastFlight(a), pb = isPastFlight(b);
+      if (pa !== pb) return pa ? 1 : -1;
+      return pa ? flightKey(b).localeCompare(flightKey(a)) : flightKey(a).localeCompare(flightKey(b));
+    }
+    return (b.updated || 0) - (a.updated || 0);
+  });
+}
+function card(it){
+  const b = badge(it), imgs = it.images || [];
+  return `<button class="card ${it.cat === 'flight' && isPastFlight(it) ? 'past' : ''}" data-act="open" data-id="${it.id}">
+    <span class="cat-ico ${it.cat}">${ico(it.cat)}</span>
+    <span class="body"><span class="t">${it.pinned ? ico('star', 'star') : ''}${esc(it.title)}</span>
+      <span class="s">${esc(summary(it)) || '&nbsp;'}</span></span>
+    ${b ? `<span class="badge ${b[1]}">${esc(b[0])}</span>` : imgs.length ? `<span class="thumbs-mini"><img src="${imgs[0]}" alt=""></span>` : ''}
+  </button>`;
+}
+function renderHome(){
+  const counts = {all: S.items.length}; CAT_KEYS.forEach(k => counts[k] = S.items.filter(i => i.cat === k).length);
+  $('#chips').innerHTML = [['all','All'], ...CAT_KEYS.map(k => [k, CATS[k].plural])]
+    .map(([k, l]) => `<button class="chip" data-act="cat" data-cat="${k}" aria-pressed="${S.cat === k}">${l}<span class="n">${counts[k]}</span></button>`).join('');
+  const q = S.q.trim().toLowerCase();
+  let list = S.items.filter(it => S.cat === 'all' || it.cat === S.cat);
+  if (q) list = list.filter(it => searchText(it).includes(q));
+  sortItems(list);
+  let html = '';
+  if (S.cat === 'all' && !q) {
+    const next = S.items.filter(i => i.cat === 'flight' && i.fields?.date && !isPastFlight(i)).sort((a, b) => flightKey(a).localeCompare(flightKey(b)))[0];
+    if (next) { const f = next.fields, d = daysUntil(f.date);
+      html += `<button class="banner" data-act="open" data-id="${next.id}">${ico('flight')}<span style="flex:1;min-width:0">
+        <span class="k">Next flight · ${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `in ${d} days`}</span><br>
+        <span class="v">${esc([f.flightno, (f.from || f.to) ? `${f.from || '?'} → ${f.to || '?'}` : ''].filter(Boolean).join('  ') || next.title)}</span><br>
+        <span class="w">${esc(fmtDate(f.date))}${f.dep ? ' · ' + esc(f.dep) : ''}${f.pnr ? ' · PNR ' + esc(f.pnr) : ''}</span></span></button>`; }
+  }
+  if (!list.length) {
+    html += S.items.length === 0
+      ? `<div class="empty">${ico('note')}<div><b>Nothing here yet</b></div><div>Tap + to add your address, ID documents, flights or notes.</div></div>`
+      : `<div class="empty">${ico('search')}<div>No matches</div></div>`;
+  } else html += `<div class="list">${list.map(card).join('')}</div>`;
+  $('#homeBody').innerHTML = html;
+}
+$('#searchIco').innerHTML = ico('search');
+$('#q').addEventListener('input', e => { S.q = e.target.value; renderHome(); });
+
+/* ---------- detail ---------- */
+function renderDetail(){
+  const it = S.current, def = CATS[it.cat], f = it.fields || {};
+  const rows = def.fields.filter(x => String(f[x.k] ?? '').trim()).map(x => {
+    const v = x.t === 'date' ? fmtDate(f[x.k]) : f[x.k];
+    return `<button class="row" data-act="copy" data-k="${x.k}"><div><div class="lbl">${esc(x.l)}</div><div class="val ${x.mono ? 'mono' : ''}">${esc(v)}</div></div>${ico('copy')}</button>`;
+  }).join('');
+  const b = badge(it); let status = '';
+  if (b && it.cat === 'document') status = `<div class="status ${b[1]}">${esc(b[0])}${b[1] === 'warn' ? ' — many countries need 6 months validity' : ''}</div>`;
+  if (b && it.cat === 'flight') status = `<div class="status ${b[1]}">${esc(b[0] === 'Past' ? 'This flight has passed' : 'Departs ' + b[0].toLowerCase())}${f.dep && b[0] !== 'Past' ? ' at ' + esc(f.dep) : ''}</div>`;
+  let actions = '';
+  if (it.cat === 'address') {
+    const addr = f.address_en || f.address;
+    if (addr) actions = `<div class="actions">
+      <a class="btn" href="https://maps.apple.com/?q=${encodeURIComponent(addr.replace(/\n/g, ', '))}" target="_blank" rel="noopener noreferrer">${ico('map')}Open in Maps</a>
+      <button class="btn" data-act="copyaddr">${ico('copy')}Copy full address</button></div>`;
+  }
+  const imgs = it.images || [];
+  $('#detail').innerHTML = `
+    <div class="bar"><button class="text-btn left" data-act="home">${ico('back')}Back</button><h2></h2>
+      <button class="text-btn" data-act="edit">Edit</button></div>
+    <div class="hero"><span class="cat-ico ${it.cat}">${ico(it.cat)}</span><div><div class="small muted">${esc(def.label)}</div><h3>${esc(it.title)}</h3></div></div>
+    ${status}${actions}
+    ${imgs.length ? `<div class="gallery">${imgs.map((src, i) => `<button data-act="img" data-i="${i}" aria-label="Open photo ${i + 1}"><img src="${src}" alt=""></button>`).join('')}</div>` : ''}
+    ${rows ? `<div class="group">${rows}</div>` : ''}
+    ${String(it.notes || '').trim() ? `<div class="section-t">Notes</div><div class="group"><div class="notes">${esc(it.notes)}</div></div>
+      <div class="actions"><button class="btn" data-act="copy" data-k="__notes">${ico('copy')}Copy notes</button></div>` : ''}
+    <div class="actions" style="margin-top:22px">
+      <button class="btn" data-act="pin">${ico('star')}${it.pinned ? 'Unpin' : 'Pin to top'}</button>
+      <button class="btn danger" data-act="delete">${ico('trash')}Delete</button></div>
+    <div class="meta-line">Updated ${new Date(it.updated).toLocaleString('en-GB', {dateStyle:'medium', timeStyle:'short'})}</div>`;
+}
+function openItem(id){ S.current = byId(id); if (!S.current) return; renderDetail(); show('detail'); }
+
+/* ---------- edit ---------- */
+function fieldHtml(x, v){
+  const cls = `fld ${x.w === 'half' ? 'half' : ''}`, val = esc(v ?? '');
+  const extra = `${x.ph ? ` placeholder="${esc(x.ph)}"` : ''}${x.im ? ` inputmode="${x.im}"` : ''}${x.cap ? ' autocapitalize="characters"' : ''}`;
+  let input;
+  if (x.t === 'textarea') input = `<textarea name="${x.k}"${extra}>${val}</textarea>`;
+  else if (x.t === 'select') input = `<select name="${x.k}">${x.opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  else input = `<input name="${x.k}" type="${x.t}" value="${val}" autocomplete="off"${extra}>`;
+  return `<label class="${cls}"><span>${esc(x.l)}</span>${input}</label>`;
+}
+function renderEdit(){
+  const d = S.draft, def = CATS[d.cat], isNew = !byId(d.id);
+  $('#edit').innerHTML = `
+    <div class="bar"><button class="text-btn left" data-act="canceledit">Cancel</button><h2>${isNew ? 'New ' : 'Edit '}${esc(def.label.toLowerCase())}</h2>
+      <button class="text-btn" data-act="save">Save</button></div>
+    <form class="form" id="editForm" autocomplete="off" onsubmit="return false">
+      <label class="fld"><span>Title</span><input name="__title" value="${esc(d.title)}" placeholder="${esc(def.titlePh)}"></label>
+      ${def.fields.map(x => fieldHtml(x, d.fields[x.k])).join('')}
+      <div class="fld"><span>${d.cat === 'document' ? 'Photos (front / back / data page)' : d.cat === 'flight' ? 'Photos (e-ticket, boarding pass screenshot)' : 'Photos'}</span></div>
+      <div class="imgs" id="imgStrip"></div>
+      <label class="fld"><span>${d.cat === 'note' ? 'Note' : 'Notes'}</span><textarea name="__notes" class="${d.cat === 'note' ? 'big' : ''}" placeholder="${d.cat === 'note' ? 'Write anything…' : 'Anything else worth remembering'}">${esc(d.notes)}</textarea></label>
+      <label class="check"><input type="checkbox" name="__pinned" ${d.pinned ? 'checked' : ''}> Pin to top</label>
+    </form>
+    <button class="btn primary block" data-act="save" style="margin-top:18px">Save</button>`;
+  renderStrip();
+}
+function renderStrip(){
+  $('#imgStrip').innerHTML = S.draft.images.map((src, i) => `<div class="im"><img src="${src}" alt=""><button data-act="rmimg" data-i="${i}" aria-label="Remove photo">${ico('x')}</button></div>`).join('')
+    + `<button class="add" data-act="addimg">${ico('image')}Add photo</button>`;
+}
+function readForm(){
+  const f = $('#editForm'), d = S.draft;
+  d.title = f.elements.__title.value.trim(); d.notes = f.elements.__notes.value; d.pinned = f.elements.__pinned.checked;
+  CATS[d.cat].fields.forEach(x => { let v = f.elements[x.k].value; if (x.cap) v = v.toUpperCase(); d.fields[x.k] = v.trim ? (x.t === 'textarea' ? v.replace(/\s+$/, '') : v.trim()) : v; });
+}
+function autoTitle(d){ const f = d.fields;
+  if (d.title) return d.title;
+  if (d.cat === 'address') return 'Home address';
+  if (d.cat === 'document') return f.doctype || 'Document';
+  if (d.cat === 'flight') return [f.flightno, (f.from || f.to) ? `${f.from || '?'} → ${f.to || '?'}` : ''].filter(Boolean).join(' ') || 'Flight';
+  return firstLine(d.notes).slice(0, 50) || 'Note';
+}
+function newDraft(cat){ return {id:uid(), cat, title:'', fields: cat === 'document' ? {doctype:'ID card'} : {}, notes:'', images:[], pinned:false, created:Date.now(), updated:Date.now()}; }
+function startEdit(item){ S.draft = JSON.parse(JSON.stringify(item)); S.draft.fields ||= {}; S.draft.images ||= []; renderEdit(); show('edit'); }
+async function save(){
+  readForm(); const d = S.draft; d.title = autoTitle(d); d.updated = Date.now();
+  busy(true);
+  try {
+    const sealed = await seal(S.key, d); await putRec({id:d.id, ...sealed});
+    const i = S.items.findIndex(x => x.id === d.id); if (i >= 0) S.items[i] = d; else S.items.push(d);
+    S.current = d; S.draft = null; renderHome(); renderDetail(); show('detail'); toast('Saved');
+  } catch (e) { console.error(e); alert('Could not save: ' + e.message + (e.name === 'QuotaExceededError' ? '\nThe phone storage for this app is full. Try removing some photos.' : '')); }
+  finally { busy(false); }
+}
+async function compressImage(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Unsupported image')); i.src = url; });
+    const MAX = 2000; let w = img.naturalWidth, h = img.naturalHeight; const s = Math.min(1, MAX / Math.max(w, h));
+    w = Math.round(w * s); h = Math.round(h * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#imgFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length || !S.draft) return;
+  busy(true);
+  try { for (const f of files) S.draft.images.push(await compressImage(f)); renderStrip(); }
+  catch (err) { alert('Could not add photo: ' + err.message); }
+  finally { busy(false); }
+});
+
+/* ---------- photo viewer ---------- */
+function dataUrlToBlob(u){ const [h, b] = u.split(','); const mime = /data:([^;]+)/.exec(h)[1]; return new Blob([fromB64(b)], {type:mime}); }
+function openViewer(i){ S.viewerIdx = i; const v = $('#vimg'); v.classList.remove('zoom'); v.src = S.current.images[i]; $('#viewer').hidden = false; }
+$('#vimg').addEventListener('click', e => e.target.classList.toggle('zoom'));
+async function shareImage(){
+  const it = S.current, src = it.images[S.viewerIdx];
+  const name = `${autoTitle(it).replace(/[^\w\- ]+/g, '').trim() || 'photo'}-${S.viewerIdx + 1}.jpg`;
+  const file = new File([dataUrlToBlob(src)], name, {type:'image/jpeg'});
+  if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file]}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ---------- settings ---------- */
+async function renderSettings(){
+  let storage = '';
+  try { if (navigator.storage?.estimate) { const e = await navigator.storage.estimate(); storage = `${(e.usage / 1048576).toFixed(1)} MB used`; }
+        if (navigator.storage?.persisted) storage += (await navigator.storage.persisted()) ? ' · protected from auto-cleanup' : ''; } catch {}
+  const photos = S.items.reduce((n, i) => n + (i.images?.length || 0), 0);
+  $('#settings').innerHTML = `
+    <div class="bar"><button class="text-btn left" data-act="home">${ico('back')}Back</button><h2>Settings</h2><span style="min-width:56px"></span></div>
+    <div class="section-t">Backup</div>
+    <div class="group">
+      <button class="row" data-act="export">${ico('download')}<div><div>Export backup</div><div class="small muted">Saves an encrypted file (use “Save to Files”). It opens with your current passcode.</div></div></button>
+      <button class="row" data-act="import">${ico('upload')}<div><div>Restore from backup</div><div class="small muted">Adds items from a backup file to this phone.</div></div></button>
+    </div>
+    <div class="section-t">Security</div>
+    <div class="group">
+      <button class="row" data-act="lock">${ico('lock')}<div><div>Lock now</div><div class="small muted">Locks itself after 1 minute in the background or 5 minutes idle.</div></div></button>
+      <button class="row" data-act="changepass">${ico('key')}<div><div>Change passcode</div></div></button>
+    </div>
+    <div class="section-t">This phone</div>
+    <div class="group"><div class="row" style="cursor:default"><div><div>${S.items.length} items · ${photos} photos</div><div class="small muted">${esc(storage)}</div></div></div></div>
+    <div class="notes small muted" style="padding:4px 4px 0">Your data is encrypted (AES-256) with your passcode and stored only inside this app on this phone. It is never uploaded. Deleting the Home Screen icon or clearing Safari website data erases it, so keep a recent backup.</div>
+    <div class="actions" style="margin-top:26px"><button class="btn danger block" data-act="wipe">${ico('trash')}Erase everything on this phone</button></div>`;
+}
+async function exportBackup(){
+  const meta = await getMeta(), recs = await allRecs();
+  const data = {app:'pocket-notes', v:1, exported:new Date().toISOString(), salt:toB64(meta.salt), iter:meta.iter,
+    check:{iv:toB64(meta.check.iv), ct:toB64(meta.check.ct)}, items:recs.map(r => ({id:r.id, iv:toB64(r.iv), ct:toB64(r.ct)}))};
+  const name = `pocket-notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([JSON.stringify(data)], name, {type:'application/json'});
+  if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file]}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Backup saved');
+}
+$('#importFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  let data; try { data = JSON.parse(await file.text()); if (data.app !== 'pocket-notes' || !Array.isArray(data.items)) throw 0; }
+  catch { return alert('This is not a Pocket Notes backup file.'); }
+  const r = await ask({title:'Restore backup', msg:`${data.items.length} items, made ${new Date(data.exported).toLocaleDateString('en-GB')}. Enter the passcode that was in use when the backup was made.`, fields:[{name:'p', label:'Backup passcode'}], ok:'Restore'});
+  if (!r) return;
+  busy(true);
+  try {
+    const bkey = await deriveKey(r.p, fromB64(data.salt), data.iter);
+    if (!(await checkKey(bkey, {check:{iv:fromB64(data.check.iv), ct:fromB64(data.check.ct)}}))) { busy(false); return alert('Wrong passcode for this backup.'); }
+    const items = [];
+    for (const x of data.items) items.push(await unseal(bkey, {iv:fromB64(x.iv), ct:fromB64(x.ct)}));
+    const recs = []; for (const it of items) recs.push({id:it.id, ...(await seal(S.key, it))});
+    await writeAll(null, recs, false);
+    items.forEach(it => { const i = S.items.findIndex(x => x.id === it.id); if (i >= 0) S.items[i] = it; else S.items.push(it); });
+    renderHome(); renderSettings(); toast(`Restored ${items.length} items`);
+  } catch (err) { console.error(err); alert('Restore failed: ' + err.message); }
+  finally { busy(false); }
+});
+async function changePass(){
+  const r = await ask({title:'Change passcode', fields:[{name:'cur', label:'Current passcode'}, {name:'n1', label:'New passcode (min 6)'}, {name:'n2', label:'Repeat new passcode'}], ok:'Change'});
+  if (!r) return;
+  if (r.n1.length < 6) return alert('The new passcode needs at least 6 characters.');
+  if (r.n1 !== r.n2) return alert('The new passcodes do not match.');
+  busy(true);
+  try {
+    const meta = await getMeta();
+    if (!(await checkKey(await deriveKey(r.cur, meta.salt, meta.iter), meta))) { busy(false); return alert('The current passcode is wrong.'); }
+    const {key, meta: m2} = await newMeta(r.n1);
+    const recs = []; for (const it of S.items) recs.push({id:it.id, ...(await seal(key, it))});
+    await writeAll(m2, recs, true); META = m2; S.key = key;
+    toast('Passcode changed'); setTimeout(() => alert('Passcode changed. Old backups still open with the old passcode — consider exporting a fresh backup.'), 300);
+  } catch (err) { console.error(err); alert('Could not change passcode: ' + err.message); }
+  finally { busy(false); }
+}
+async function wipe(){
+  const a = await ask({title:'Erase everything?', msg:'All items and photos on this phone will be permanently deleted. This cannot be undone. Make sure you have a backup.', ok:'Continue', danger:true});
+  if (!a) return;
+  const b = await ask({title:'Confirm with passcode', fields:[{name:'p', label:'Passcode'}], ok:'Erase', danger:true});
+  if (!b) return;
+  const meta = await getMeta();
+  if (!(await checkKey(await deriveKey(b.p, meta.salt, meta.iter), meta))) return alert('Wrong passcode. Nothing was erased.');
+  (await db()).close(); dbp = null;
+  await new Promise(res => { const r = indexedDB.deleteDatabase('pocket-notes'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+  location.reload();
+}
+
+/* ---------- click router ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, it = S.current;
+  switch (act) {
+    case 'cat': S.cat = el.dataset.cat; renderHome(); window.scrollTo(0, 0); break;
+    case 'open': openItem(el.dataset.id); break;
+    case 'home': renderHome(); show('home'); break;
+    case 'newmenu':
+      $('#menu').innerHTML = CAT_KEYS.map(k => `<button data-act="new" data-cat="${k}"><span class="cat-ico ${k}">${ico(k)}</span>${CATS[k].label}</button>`).join('');
+      $('#menuWrap').hidden = false; break;
+    case 'closemenu': $('#menuWrap').hidden = true; break;
+    case 'new': $('#menuWrap').hidden = true; startEdit(newDraft(el.dataset.cat)); break;
+    case 'edit': startEdit(it); break;
+    case 'canceledit': S.draft = null; if (it && byId(it.id)) { renderDetail(); show('detail'); } else { renderHome(); show('home'); } break;
+    case 'save': save(); break;
+    case 'addimg': readForm(); $('#imgFile').click(); break;
+    case 'rmimg': S.draft.images.splice(+el.dataset.i, 1); renderStrip(); break;
+    case 'copy': {
+      if (el.dataset.k === '__notes') return copy(it.notes, 'Notes');
+      const x = CATS[it.cat].fields.find(f => f.k === el.dataset.k); const v = it.fields[x.k];
+      copy(x.t === 'date' ? fmtDate(v) : v, x.l); break; }
+    case 'copyaddr': { const f = it.fields; copy([f.address_en || f.address, f.postcode].filter(Boolean).join(' '), 'Address'); break; }
+    case 'img': openViewer(+el.dataset.i); break;
+    case 'vclose': $('#viewer').hidden = true; $('#vimg').src = ''; break;
+    case 'vshare': shareImage(); break;
+    case 'pin': { const upd = {...it, pinned:!it.pinned, updated:it.updated}; await putRec({id:upd.id, ...(await seal(S.key, upd))});
+      S.items[S.items.findIndex(x => x.id === it.id)] = upd; S.current = upd; renderDetail(); toast(upd.pinned ? 'Pinned' : 'Unpinned'); break; }
+    case 'delete': {
+      const ok = await ask({title:'Delete this item?', msg:`“${it.title}” and its photos will be removed from this phone.`, ok:'Delete', danger:true});
+      if (!ok) return; await delRec(it.id); S.items = S.items.filter(x => x.id !== it.id); S.current = null; renderHome(); show('home'); toast('Deleted'); break; }
+    case 'settings': await renderSettings(); show('settings'); break;
+    case 'lock': lock(); break;
+    case 'export': exportBackup().catch(err => alert('Export failed: ' + err.message)); break;
+    case 'import': $('#importFile').click(); break;
+    case 'changepass': changePass(); break;
+    case 'wipe': wipe(); break;
+  }
+});
+
+/* ---------- boot ---------- */
+document.querySelector('[data-act="lock"]').innerHTML = ico('lock');
+document.querySelector('#home [data-act="settings"]').innerHTML = ico('gear');
+$('#fab').innerHTML = ico('plus');
+$('#viewer [data-act="vclose"]').innerHTML = ico('x');
+$('#viewer [data-act="vshare"]').innerHTML = ico('share');
+(async () => {
+  if (!window.isSecureContext || !crypto?.subtle || !window.indexedDB) {
+    document.body.innerHTML = '<div class="empty" style="padding-top:30vh"><b>Pocket Notes needs a secure (https) address.</b><br>Open it from its https link.</div>'; return;
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  try { await renderLock(); } catch (e) { document.body.innerHTML = `<div class="empty" style="padding-top:30vh">Storage is not available here.<br>${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>
