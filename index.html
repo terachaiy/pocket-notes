@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -174,6 +174,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .viewer .vbar .icon-btn{color:#fff}
 .viewer .vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.pdf-tile{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--danger-soft);color:var(--danger);font-weight:700;font-size:13px}
+.pdf-tile svg.i{width:28px;height:28px}
+.thumbs-mini .pdf-tile{width:34px;height:34px;border-radius:7px;font-size:10px;gap:0}
+.thumbs-mini .pdf-tile svg.i{display:none}
 .viewer img.zoom{max-width:none;max-height:none;width:220%}
 
 /* dialog + toast */
@@ -236,10 +241,10 @@ dialog .fld{margin-bottom:10px}
     <button class="icon-btn" data-act="vclose" aria-label="Close"></button>
     <button class="icon-btn" data-act="vshare" aria-label="Share or save"></button>
   </div>
-  <div class="vimg"><img id="vimg" alt=""></div>
+  <div class="vimg"><img id="vimg" alt=""><iframe id="vpdf" title="PDF document" hidden></iframe></div>
 </div>
 
-<input type="file" id="imgFile" accept="image/*" multiple hidden>
+<input type="file" id="imgFile" accept="image/*,application/pdf,.pdf" multiple hidden>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast"></div>
@@ -438,7 +443,7 @@ async function loadItems(){
 function lock(){
   S.key = null; S.items = []; S.current = null; S.draft = null;
   ['homeBody','detail','edit','settings'].forEach(id => { $('#' + id).innerHTML = ''; });
-  $('#viewer').hidden = true; $('#vimg').src = '';
+  closeViewer();
   if ($('#dlg').open) $('#dlg').close();
   renderLock();
 }
@@ -487,7 +492,7 @@ function card(it){
     <span class="cat-ico ${it.cat}">${ico(it.cat)}</span>
     <span class="body"><span class="t">${it.pinned ? ico('star', 'star') : ''}${esc(it.title)}</span>
       <span class="s">${esc(summary(it)) || '&nbsp;'}</span></span>
-    ${b ? `<span class="badge ${b[1]}">${esc(b[0])}</span>` : imgs.length ? `<span class="thumbs-mini"><img src="${imgs[0]}" alt=""></span>` : ''}
+    ${b ? `<span class="badge ${b[1]}">${esc(b[0])}</span>` : imgs.length ? `<span class="thumbs-mini">${thumb(imgs[0])}</span>` : ''}
   </button>`;
 }
 function renderHome(){
@@ -540,7 +545,7 @@ function renderDetail(){
       <button class="text-btn" data-act="edit">Edit</button></div>
     <div class="hero"><span class="cat-ico ${it.cat}">${ico(it.cat)}</span><div><div class="small muted">${esc(def.label)}</div><h3>${esc(it.title)}</h3></div></div>
     ${status}${actions}
-    ${imgs.length ? `<div class="gallery">${imgs.map((src, i) => `<button data-act="img" data-i="${i}" aria-label="Open photo ${i + 1}"><img src="${src}" alt=""></button>`).join('')}</div>` : ''}
+    ${imgs.length ? `<div class="gallery">${imgs.map((src, i) => `<button data-act="img" data-i="${i}" aria-label="Open attachment ${i + 1}">${thumb(src)}</button>`).join('')}</div>` : ''}
     ${rows ? `<div class="group">${rows}</div>` : ''}
     ${String(it.notes || '').trim() ? `<div class="section-t">Notes</div><div class="group"><div class="notes">${esc(it.notes)}</div></div>
       <div class="actions"><button class="btn" data-act="copy" data-k="__notes">${ico('copy')}Copy notes</button></div>` : ''}
@@ -569,7 +574,7 @@ function renderEdit(){
     <form class="form" id="editForm" autocomplete="off" onsubmit="return false">
       <label class="fld"><span>Title</span><input name="__title" value="${esc(d.title)}" placeholder="${esc(def.titlePh)}"></label>
       ${def.fields.map(x => fieldHtml(x, d.fields[x.k])).join('')}
-      <div class="fld"><span>${d.cat === 'document' ? 'Photos (front / back / data page)' : d.cat === 'flight' ? 'Photos (e-ticket, boarding pass screenshot)' : 'Photos'}</span></div>
+      <div class="fld"><span>${d.cat === 'document' ? 'Photos or PDF (front / back / data page)' : d.cat === 'flight' ? 'Boarding pass / e-ticket (photo or PDF)' : 'Photos or PDF'}</span></div>
       <div class="imgs" id="imgStrip"></div>
       <label class="fld"><span>${d.cat === 'note' ? 'Note' : 'Notes'}</span><textarea name="__notes" class="${d.cat === 'note' ? 'big' : ''}" placeholder="${d.cat === 'note' ? 'Write anything…' : 'Anything else worth remembering'}">${esc(d.notes)}</textarea></label>
       <label class="check"><input type="checkbox" name="__pinned" ${d.pinned ? 'checked' : ''}> Pin to top</label>
@@ -578,8 +583,8 @@ function renderEdit(){
   renderStrip();
 }
 function renderStrip(){
-  $('#imgStrip').innerHTML = S.draft.images.map((src, i) => `<div class="im"><img src="${src}" alt=""><button data-act="rmimg" data-i="${i}" aria-label="Remove photo">${ico('x')}</button></div>`).join('')
-    + `<button class="add" data-act="addimg">${ico('image')}Add photo</button>`;
+  $('#imgStrip').innerHTML = S.draft.images.map((src, i) => `<div class="im">${thumb(src)}<button data-act="rmimg" data-i="${i}" aria-label="Remove attachment">${ico('x')}</button></div>`).join('')
+    + `<button class="add" data-act="addimg">${ico('image')}Photo / PDF</button>`;
 }
 function readForm(){
   const f = $('#editForm'), d = S.draft;
@@ -619,19 +624,42 @@ async function compressImage(file){
 $('#imgFile').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = ''; if (!files.length || !S.draft) return;
   busy(true);
-  try { for (const f of files) S.draft.images.push(await compressImage(f)); renderStrip(); }
-  catch (err) { alert('Could not add photo: ' + err.message); }
+  try {
+    for (const f of files) {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        if (f.size > 15 * 1048576) throw new Error(`${f.name} is larger than 15 MB`);
+        S.draft.images.push('data:application/pdf;base64,' + toB64(await f.arrayBuffer()));
+      } else S.draft.images.push(await compressImage(f));
+    }
+    renderStrip();
+  }
+  catch (err) { alert('Could not add file: ' + err.message); }
   finally { busy(false); }
 });
 
 /* ---------- photo viewer ---------- */
 function dataUrlToBlob(u){ const [h, b] = u.split(','); const mime = /data:([^;]+)/.exec(h)[1]; return new Blob([fromB64(b)], {type:mime}); }
-function openViewer(i){ S.viewerIdx = i; const v = $('#vimg'); v.classList.remove('zoom'); v.src = S.current.images[i]; $('#viewer').hidden = false; }
+const isPdf = src => String(src).startsWith('data:application/pdf');
+const thumb = src => isPdf(src) ? `<span class="pdf-tile">${ico('note')}PDF</span>` : `<img src="${src}" alt="">`;
+let pdfUrl = null;
+function openViewer(i){
+  S.viewerIdx = i; const src = S.current.images[i], v = $('#vimg'), f = $('#vpdf');
+  v.classList.remove('zoom');
+  if (isPdf(src)) { pdfUrl = URL.createObjectURL(dataUrlToBlob(src)); f.src = pdfUrl; f.hidden = false; v.hidden = true; v.removeAttribute('src'); }
+  else { v.src = src; v.hidden = false; f.hidden = true; }
+  $('#viewer').hidden = false;
+}
+function closeViewer(){
+  $('#viewer').hidden = true; $('#vimg').removeAttribute('src');
+  const f = $('#vpdf'); f.removeAttribute('src'); f.hidden = true;
+  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+}
 $('#vimg').addEventListener('click', e => e.target.classList.toggle('zoom'));
 async function shareImage(){
-  const it = S.current, src = it.images[S.viewerIdx];
-  const name = `${autoTitle(it).replace(/[^\w\- ]+/g, '').trim() || 'photo'}-${S.viewerIdx + 1}.jpg`;
-  const file = new File([dataUrlToBlob(src)], name, {type:'image/jpeg'});
+  const it = S.current, src = it.images[S.viewerIdx], pdf = isPdf(src);
+  const name = `${autoTitle(it).replace(/[^\w\- ]+/g, '').trim() || 'file'}-${S.viewerIdx + 1}.${pdf ? 'pdf' : src.startsWith('data:image/png') ? 'png' : 'jpg'}`;
+  const blob = dataUrlToBlob(src);
+  const file = new File([blob], name, {type:blob.type});
   if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file]}); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -740,7 +768,7 @@ document.addEventListener('click', async e => {
       copy(x.t === 'date' ? fmtDate(v) : v, x.l); break; }
     case 'copyaddr': { const f = it.fields; copy([f.address_en || f.address, f.postcode].filter(Boolean).join(' '), 'Address'); break; }
     case 'img': openViewer(+el.dataset.i); break;
-    case 'vclose': $('#viewer').hidden = true; $('#vimg').src = ''; break;
+    case 'vclose': closeViewer(); break;
     case 'vshare': shareImage(); break;
     case 'pin': { const upd = {...it, pinned:!it.pinned, updated:it.updated}; await putRec({id:upd.id, ...(await seal(S.key, upd))});
       S.items[S.items.findIndex(x => x.id === it.id)] = upd; S.current = upd; renderDetail(); toast(upd.pinned ? 'Pinned' : 'Unpinned'); break; }

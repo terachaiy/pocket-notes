@@ -1,6 +1,6 @@
 // Offline support: network first, fall back to the cached copy.
 // Only the app's own files are cached. Your notes live encrypted in IndexedDB, never here.
-const CACHE = 'pocket-notes-v1';
+const CACHE = 'pocket-notes-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
