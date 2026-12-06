@@ -205,6 +205,7 @@ dialog .fld{margin-bottom:10px}
     <input id="pass2" type="password" autocomplete="new-password" placeholder="Repeat passcode" aria-label="Repeat passcode" hidden>
     <div class="err" id="lockErr"></div>
     <button class="btn primary block" id="lockBtn" type="submit">Unlock</button>
+    <button class="btn block" id="bioBtn" type="button" hidden style="margin-top:10px"></button>
     <div class="fine" id="lockFine" hidden>
       Everything you save is encrypted with this passcode and stays only on this phone.
       Nothing is uploaded anywhere.<br><b>If you forget the passcode, the data cannot be recovered</b>, so make a backup from Settings now and then.
@@ -278,6 +279,7 @@ const ICONS = {
   map:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   download:'<path d="M12 3v13M7 11l5 5 5-5"/><path d="M5 21h14"/>', upload:'<path d="M12 16V3M7 8l5-5 5 5"/><path d="M5 21h14"/>',
+  face:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16a3.5 3.5 0 0 0 5 0"/>',
   key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M15 8l2 2"/>'
 };
 ICONS.address = ICONS.home;
@@ -339,6 +341,8 @@ async function tx(stores, mode, fn){ const d = await db(); return new Promise((r
   if (r) r.onsuccess = () => { out = r.result; };
   t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Aborted'));
 }); }
+const getBio = () => tx('meta', 'readonly', t => t.objectStore('meta').get('bio'));
+const putBio = b => tx('meta', 'readwrite', t => b ? t.objectStore('meta').put(b, 'bio') : t.objectStore('meta').delete('bio'));
 const getMeta = () => tx('meta', 'readonly', t => t.objectStore('meta').get('meta'));
 const allRecs = () => tx('items', 'readonly', t => t.objectStore('items').getAll());
 const putRec = r => tx('items', 'readwrite', t => t.objectStore('items').put(r));
@@ -354,6 +358,11 @@ async function deriveKey(pass, salt, iter){
   const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
 }
+async function deriveRaw(pass, salt, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, 256));
+}
+const importAes = raw => crypto.subtle.importKey('raw', raw, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
 async function seal(key, obj){ const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj))); return {iv, ct}; }
 async function unseal(key, {iv, ct}){ return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct))); }
@@ -391,10 +400,74 @@ async function copy(text, what){
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(`${what || 'Text'} copied`); } catch { toast('Copy failed'); } ta.remove(); }
 }
 
+/* ---------- Face ID (passkey + WebAuthn PRF) ----------
+   Turning it on creates a passkey for this app. Face ID releases a secret (PRF output) from that
+   passkey, which encrypts a copy of the data key kept here on the phone. The passcode itself is
+   never stored. Without Face ID, the stored copy is useless. */
+let BIO = null;
+const bioAvailable = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; } };
+async function bioSecret(credId, prfSalt){
+  const cred = await navigator.credentials.get({publicKey:{
+    challenge:crypto.getRandomValues(new Uint8Array(32)), allowCredentials:[{type:'public-key', id:credId}],
+    userVerification:'required', timeout:60000, extensions:{prf:{eval:{first:prfSalt}}}}});
+  const out = cred?.getClientExtensionResults?.().prf?.results?.first;
+  if (!out) throw Object.assign(new Error('This phone cannot use Face ID for Pocket Notes (needs iOS 18 or newer).'), {name:'NoPRF'});
+  return importAes(new Uint8Array(out));
+}
+async function enableBio(){
+  const r = await ask({title:'Turn on Face ID', msg:'Enter your passcode once. Afterwards you can unlock with Face ID; the passcode still works too.', fields:[{name:'p', label:'Passcode'}], ok:'Continue'});
+  if (!r) return;
+  const meta = await getMeta();
+  busy(true);
+  let raw;
+  try { raw = await deriveRaw(r.p, meta.salt, meta.iter); if (!(await checkKey(await importAes(raw), meta))) { busy(false); return alert('Wrong passcode.'); } }
+  finally { busy(false); }
+  try {
+    const prfSalt = crypto.getRandomValues(new Uint8Array(32));
+    const cred = await navigator.credentials.create({publicKey:{
+      rp:{name:'Pocket Notes'}, user:{id:crypto.getRandomValues(new Uint8Array(16)), name:'Pocket Notes', displayName:'Pocket Notes'},
+      challenge:crypto.getRandomValues(new Uint8Array(32)), pubKeyCredParams:[{type:'public-key', alg:-7}, {type:'public-key', alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform', residentKey:'preferred', userVerification:'required'},
+      timeout:60000, extensions:{prf:{}}}});
+    if (cred.getClientExtensionResults?.().prf?.enabled === false) throw Object.assign(new Error(''), {name:'NoPRF'});
+    const credId = new Uint8Array(cred.rawId);
+    const wrap = await bioSecret(credId, prfSalt);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, wrap, raw);
+    BIO = {v:1, credId, prfSalt, iv, ct}; await putBio(BIO);
+    renderSettings(); toast('Face ID is on');
+  } catch (err) {
+    console.error(err);
+    if (err.name === 'NotAllowedError' || err.name === 'AbortError') return toast('Face ID was cancelled');
+    alert(err.name === 'NoPRF' ? 'This phone cannot use Face ID for Pocket Notes. It needs iOS 18 or newer with iCloud Keychain turned on.' : 'Could not turn on Face ID: ' + err.message);
+  } finally { raw.fill(0); }
+}
+async function disableBio(){
+  const ok = await ask({title:'Turn off Face ID?', msg:'You will unlock with your passcode only. You can also delete the “Pocket Notes” passkey in the Passwords app.', ok:'Turn off'});
+  if (!ok) return; BIO = null; await putBio(null); renderSettings(); toast('Face ID is off');
+}
+let bioRunning = false;
+async function bioUnlock(){
+  if (!BIO || S.key || bioRunning) return;
+  bioRunning = true; $('#lockErr').textContent = '';
+  try {
+    const wrap = await bioSecret(BIO.credId, BIO.prfSalt);
+    const raw = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:BIO.iv}, wrap, BIO.ct));
+    const key = await importAes(raw); raw.fill(0);
+    if (!(await checkKey(key, META))) throw new Error('Face ID key does not match. Unlock with your passcode and turn Face ID on again.');
+    await openWith(key);
+  } catch (err) {
+    console.warn(err);
+    if (err.name !== 'NotAllowedError' && err.name !== 'AbortError') lockError(err.name === 'OperationError' ? 'Face ID key no longer matches. Use your passcode.' : err.message);
+  } finally { bioRunning = false; }
+}
+$('#bioBtn').addEventListener('click', bioUnlock);
+
 /* ---------- lock / unlock ---------- */
 let META = null;
 async function renderLock(){
   META = await getMeta();
+  BIO = META ? await getBio() : null;
   const first = !META;
   $('#lockLogo').innerHTML = ico('lock');
   $('#lockSub').textContent = first ? 'Create a passcode to protect your notes' : 'Enter your passcode';
@@ -403,8 +476,10 @@ async function renderLock(){
   $('#pass2').hidden = !first; $('#lockFine').hidden = !first;
   $('#lockBtn').textContent = first ? 'Create & open' : 'Unlock';
   $('#pass1').value = ''; $('#pass2').value = ''; $('#lockErr').textContent = '';
+  $('#bioBtn').hidden = !BIO; $('#bioBtn').innerHTML = ico('face') + 'Unlock with Face ID';
+  if (BIO) $('#lockSub').textContent = 'Use Face ID or your passcode';
   show('lock');
-  setTimeout(() => $('#pass1').focus(), 100);
+  if (!BIO) setTimeout(() => $('#pass1').focus(), 100);
 }
 function lockError(msg){ $('#lockErr').textContent = msg; const f = $('#lockForm'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
 $('#lockForm').addEventListener('submit', async e => {
@@ -427,14 +502,18 @@ $('#lockForm').addEventListener('submit', async e => {
       }
       S.key = key; S.failed = 0;
     }
-    await loadItems();
-    $('#pass1').value = ''; $('#pass2').value = '';
-    S.cat = 'all'; S.q = ''; $('#q').value = '';
-    renderHome(); show('home'); bumpIdle();
-    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+    await openWith(S.key);
   } catch (err) { console.error(err); lockError('Something went wrong: ' + err.message); }
   finally { btn.disabled = false; btn.textContent = label; }
 });
+async function openWith(key){
+  S.key = key; S.failed = 0;
+  await loadItems();
+  $('#pass1').value = ''; $('#pass2').value = '';
+  S.cat = 'all'; S.q = ''; $('#q').value = '';
+  renderHome(); show('home'); bumpIdle();
+  if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+}
 async function loadItems(){
   const recs = await allRecs(); const out = [];
   for (const r of recs) { try { out.push(await unseal(S.key, r)); } catch { console.warn('Could not decrypt', r.id); } }
@@ -453,7 +532,7 @@ function bumpIdle(){ clearTimeout(idleT); if (S.key) idleT = setTimeout(lock, ID
 ['pointerdown','keydown','scroll'].forEach(ev => addEventListener(ev, bumpIdle, {passive:true}));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add('privacy'); }
-  else { document.body.classList.remove('privacy'); if (S.key && Date.now() - hiddenAt > BG_LOCK_MS) lock(); }
+  else { document.body.classList.remove('privacy'); if (S.key && Date.now() - hiddenAt > BG_LOCK_MS) lock(); if (!S.key && S.view === 'lock') setTimeout(bioUnlock, 300); }
 });
 
 /* ---------- home ---------- */
@@ -669,6 +748,7 @@ async function renderSettings(){
   let storage = '';
   try { if (navigator.storage?.estimate) { const e = await navigator.storage.estimate(); storage = `${(e.usage / 1048576).toFixed(1)} MB used`; }
         if (navigator.storage?.persisted) storage += (await navigator.storage.persisted()) ? ' · protected from auto-cleanup' : ''; } catch {}
+  const bioOk = await bioAvailable(); BIO = await getBio();
   const photos = S.items.reduce((n, i) => n + (i.images?.length || 0), 0);
   $('#settings').innerHTML = `
     <div class="bar"><button class="text-btn left" data-act="home">${ico('back')}Back</button><h2>Settings</h2><span style="min-width:56px"></span></div>
@@ -680,6 +760,7 @@ async function renderSettings(){
     <div class="section-t">Security</div>
     <div class="group">
       <button class="row" data-act="lock">${ico('lock')}<div><div>Lock now</div><div class="small muted">Locks itself after 1 minute in the background or 5 minutes idle.</div></div></button>
+      ${bioOk || BIO ? `<button class="row" data-act="${BIO ? 'bioOff' : 'bioOn'}">${ico('face')}<div><div>${BIO ? 'Turn off Face ID' : 'Unlock with Face ID'}</div><div class="small muted">${BIO ? 'Face ID is on. The passcode still works.' : 'Open the app with your face instead of typing the passcode.'}</div></div></button>` : ''}
       <button class="row" data-act="changepass">${ico('key')}<div><div>Change passcode</div></div></button>
     </div>
     <div class="section-t">This phone</div>
@@ -728,7 +809,8 @@ async function changePass(){
     const {key, meta: m2} = await newMeta(r.n1);
     const recs = []; for (const it of S.items) recs.push({id:it.id, ...(await seal(key, it))});
     await writeAll(m2, recs, true); META = m2; S.key = key;
-    toast('Passcode changed'); setTimeout(() => alert('Passcode changed. Old backups still open with the old passcode — consider exporting a fresh backup.'), 300);
+    const hadBio = !!BIO; if (hadBio) { BIO = null; await putBio(null); renderSettings(); }
+    toast('Passcode changed'); setTimeout(() => alert('Passcode changed. Old backups still open with the old passcode — consider exporting a fresh backup.' + (hadBio ? ' Face ID was turned off; turn it on again in Settings.' : '')), 300);
   } catch (err) { console.error(err); alert('Could not change passcode: ' + err.message); }
   finally { busy(false); }
 }
@@ -780,6 +862,8 @@ document.addEventListener('click', async e => {
     case 'export': exportBackup().catch(err => alert('Export failed: ' + err.message)); break;
     case 'import': $('#importFile').click(); break;
     case 'changepass': changePass(); break;
+    case 'bioOn': enableBio(); break;
+    case 'bioOff': disableBio(); break;
     case 'wipe': wipe(); break;
   }
 });
@@ -795,7 +879,7 @@ $('#viewer [data-act="vshare"]').innerHTML = ico('share');
     document.body.innerHTML = '<div class="empty" style="padding-top:30vh"><b>Pocket Notes needs a secure (https) address.</b><br>Open it from its https link.</div>'; return;
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  try { await renderLock(); } catch (e) { document.body.innerHTML = `<div class="empty" style="padding-top:30vh">Storage is not available here.<br>${esc(e.message)}</div>`; }
+  try { await renderLock(); if (BIO && !document.hidden) setTimeout(bioUnlock, 300); } catch (e) { document.body.innerHTML = `<div class="empty" style="padding-top:30vh">Storage is not available here.<br>${esc(e.message)}</div>`; }
 })();
 </script>
 </body>
